@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weather Board — Taipei &amp; Baoshan</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #000; color: #00FF41; font-family: "Courier New", monospace; padding: 16px; max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; text-shadow: 0 0 8px #00FF41; margin-bottom: 4px; }
+  .sub { color: #00cc33; font-size: 0.85rem; margin-bottom: 16px; }
+  .switcher { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .switcher button { background: #001a08; color: #00FF41; border: 1px solid #00FF41; padding: 8px 14px; font-family: inherit; font-size: 0.95rem; cursor: pointer; box-shadow: 0 0 6px rgba(0,255,65,.35); }
+  .switcher button.active { background: #00FF41; color: #000; font-weight: bold; }
+  .panel { border: 1px solid #00FF41; box-shadow: 0 0 10px rgba(0,255,65,.25); padding: 12px; min-height: 120px; display: none; }
+  .panel.active { display: block; }
+  .panel h2 { font-size: 1.05rem; margin-bottom: 8px; }
+  .empty { color: #00cc33; font-size: 0.9rem; }
+  @media (max-width: 480px) { body { padding: 10px; } h1 { font-size: 1.15rem; } .switcher button { flex: 1 1 auto; padding: 8px 6px; font-size: 0.88rem; } }
+</style>
+</head>
+<body>
+  <h1>&gt; WEATHER_BOARD</h1>
+  <p class="sub">Hourly forecast — Nangang / Xinyi / Baoshan — source: Open-Meteo</p>
+  <div class="switcher">
+    <button type="button" class="active" data-panel="nangang">Nangang</button>
+    <button type="button" data-panel="xinyi">Xinyi</button>
+    <button type="button" data-panel="baoshan">Baoshan</button>
+  </div>
+  <section id="panel-nangang" class="panel active">
+    <h2>Nangang District, Taipei (25.055, 121.607)</h2>
+    <p class="empty">Loading in a later step.</p>
+  </section>
+  <section id="panel-xinyi" class="panel">
+    <h2>Xinyi District, Taipei (25.033, 121.565)</h2>
+    <p class="empty">Loading in a later step.</p>
+  </section>
+  <section id="panel-baoshan" class="panel">
+    <h2>Baoshan Township, Hsinchu (24.750, 121.030)</h2>
+    <p class="empty">Loading in a later step.</p>
+  </section>
+<script>
+  document.querySelectorAll('.switcher button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.switcher button').forEach(function (b) { b.classList.remove('active'); });
+      document.querySelectorAll('.panel').forEach(function (p) { p.classList.remove('active'); });
+      btn.classList.add('active');
+      document.getElementById('panel-' + btn.dataset.panel).classList.add('active');
+    });
+  });
+</script>
+</body>
+</html>
