@@ -16,7 +16,12 @@
   .panel.active { display: block; }
   .panel h2 { font-size: 1.05rem; margin-bottom: 8px; }
   .empty { color: #00cc33; font-size: 0.9rem; }
-  @media (max-width: 480px) { body { padding: 10px; } h1 { font-size: 1.15rem; } .switcher button { flex: 1 1 auto; padding: 8px 6px; font-size: 0.88rem; } }
+  .error { color: #ff5252; font-size: 0.9rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 4px 6px; border-bottom: 1px solid #003d14; text-align: left; white-space: nowrap; }
+  th { color: #00cc33; }
+  td.num, th.num { text-align: right; }
+  @media (max-width: 480px) { body { padding: 10px; } h1 { font-size: 1.15rem; } .switcher button { flex: 1 1 auto; padding: 8px 6px; font-size: 0.88rem; } table { font-size: 0.82rem; } th, td { padding: 4px 3px; } }
 </style>
 </head>
 <body>
@@ -29,17 +34,64 @@
   </div>
   <section id="panel-nangang" class="panel active">
     <h2>Nangang District, Taipei (25.055, 121.607)</h2>
-    <p class="empty">Loading in a later step.</p>
+    <div class="body"><p class="empty">Loading...</p></div>
   </section>
   <section id="panel-xinyi" class="panel">
     <h2>Xinyi District, Taipei (25.033, 121.565)</h2>
-    <p class="empty">Loading in a later step.</p>
+    <div class="body"><p class="empty">Loading...</p></div>
   </section>
   <section id="panel-baoshan" class="panel">
     <h2>Baoshan Township, Hsinchu (24.750, 121.030)</h2>
-    <p class="empty">Loading in a later step.</p>
+    <div class="body"><p class="empty">Loading...</p></div>
   </section>
 <script>
+  var DISTRICTS = {
+    nangang: { lat: 25.055, lon: 121.607 },
+    xinyi:   { lat: 25.033, lon: 121.565 },
+    baoshan: { lat: 24.750, lon: 121.030 }
+  };
+
+  function apiUrl(d) {
+    return 'https://api.open-meteo.com/v1/forecast?latitude=' + d.lat +
+      '&longitude=' + d.lon +
+      '&hourly=temperature_2m,precipitation_probability,precipitation' +
+      '&forecast_days=7&timezone=Asia%2FTaipei';
+  }
+
+  function renderToday(panel, data) {
+    var h = data.hourly;
+    var today = h.time[0].slice(0, 10);
+    var rows = '';
+    for (var i = 0; i < h.time.length; i++) {
+      if (h.time[i].slice(0, 10) !== today) break;
+      var prob = h.precipitation_probability ? h.precipitation_probability[i] : null;
+      var rain = h.precipitation ? h.precipitation[i] : null;
+      rows += '<tr><td>' + h.time[i].slice(11, 16) + '</td>' +
+        '<td class="num">' + (h.temperature_2m[i] == null ? '--' : h.temperature_2m[i].toFixed(1)) + ' &deg;C</td>' +
+        '<td class="num">' + (prob == null ? '--' : prob) + ' %</td>' +
+        '<td class="num">' + (rain == null ? '--' : rain.toFixed(1)) + ' mm</td></tr>';
+    }
+    panel.querySelector('.body').innerHTML =
+      '<table><thead><tr><th>Time</th><th class="num">Temp</th><th class="num">Rain %</th><th class="num">Rain mm</th></tr></thead><tbody>' +
+      rows + '</tbody></table>';
+  }
+
+  function loadDistrict(key) {
+    var panel = document.getElementById('panel-' + key);
+    fetch(apiUrl(DISTRICTS[key]))
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) { renderToday(panel, data); })
+      .catch(function (err) {
+        panel.querySelector('.body').innerHTML =
+          '<p class="error">Failed to load weather data: ' + err.message + '. Please try again later.</p>';
+      });
+  }
+
+  Object.keys(DISTRICTS).forEach(loadDistrict);
+
   document.querySelectorAll('.switcher button').forEach(function (btn) {
     btn.addEventListener('click', function () {
       document.querySelectorAll('.switcher button').forEach(function (b) { b.classList.remove('active'); });
