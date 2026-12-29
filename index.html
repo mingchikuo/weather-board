@@ -17,16 +17,19 @@
   .panel h2 { font-size: 1.05rem; margin-bottom: 8px; }
   .empty { color: #00cc33; font-size: 0.9rem; }
   .error { color: #ff5252; font-size: 0.9rem; }
+  .daytabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .daytabs button { background: #001a08; color: #00FF41; border: 1px solid #00cc33; padding: 5px 9px; font-family: inherit; font-size: 0.82rem; cursor: pointer; }
+  .daytabs button.active { background: #00FF41; color: #000; font-weight: bold; }
   table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   th, td { padding: 4px 6px; border-bottom: 1px solid #003d14; text-align: left; white-space: nowrap; }
   th { color: #00cc33; }
   td.num, th.num { text-align: right; }
-  @media (max-width: 480px) { body { padding: 10px; } h1 { font-size: 1.15rem; } .switcher button { flex: 1 1 auto; padding: 8px 6px; font-size: 0.88rem; } table { font-size: 0.82rem; } th, td { padding: 4px 3px; } }
+  @media (max-width: 480px) { body { padding: 10px; } h1 { font-size: 1.15rem; } .switcher button { flex: 1 1 auto; padding: 8px 6px; font-size: 0.88rem; } .daytabs button { padding: 5px 6px; font-size: 0.78rem; } table { font-size: 0.82rem; } th, td { padding: 4px 3px; } }
 </style>
 </head>
 <body>
   <h1>&gt; WEATHER_BOARD</h1>
-  <p class="sub">Hourly forecast — Nangang / Xinyi / Baoshan — source: Open-Meteo</p>
+  <p class="sub">7-day hourly forecast — Nangang / Xinyi / Baoshan — source: Open-Meteo</p>
   <div class="switcher">
     <button type="button" class="active" data-panel="nangang">Nangang</button>
     <button type="button" data-panel="xinyi">Xinyi</button>
@@ -50,6 +53,7 @@
     xinyi:   { lat: 25.033, lon: 121.565 },
     baoshan: { lat: 24.750, lon: 121.030 }
   };
+  var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   function apiUrl(d) {
     return 'https://api.open-meteo.com/v1/forecast?latitude=' + d.lat +
@@ -58,22 +62,65 @@
       '&forecast_days=7&timezone=Asia%2FTaipei';
   }
 
-  function renderToday(panel, data) {
-    var h = data.hourly;
-    var today = h.time[0].slice(0, 10);
+  // Current date/hour in Asia/Taipei, regardless of the visitor's own timezone.
+  function taipeiNow() {
+    var parts = {};
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false
+    }).formatToParts(new Date()).forEach(function (p) { parts[p.type] = p.value; });
+    return { date: parts.year + '-' + parts.month + '-' + parts.day, hour: parseInt(parts.hour, 10) % 24 };
+  }
+
+  function dayLabel(dateStr, isToday) {
+    var d = new Date(dateStr + 'T00:00:00+08:00');
+    var label = dateStr.slice(5).replace('-', '/') + ' ' + WEEKDAYS[d.getUTCDay()];
+    return isToday ? label + ' (Today)' : label;
+  }
+
+  function renderDay(panel, days, dateStr) {
+    var now = taipeiNow();
     var rows = '';
-    for (var i = 0; i < h.time.length; i++) {
-      if (h.time[i].slice(0, 10) !== today) break;
-      var prob = h.precipitation_probability ? h.precipitation_probability[i] : null;
-      var rain = h.precipitation ? h.precipitation[i] : null;
-      rows += '<tr><td>' + h.time[i].slice(11, 16) + '</td>' +
-        '<td class="num">' + (h.temperature_2m[i] == null ? '--' : h.temperature_2m[i].toFixed(1)) + ' &deg;C</td>' +
-        '<td class="num">' + (prob == null ? '--' : prob) + ' %</td>' +
-        '<td class="num">' + (rain == null ? '--' : rain.toFixed(1)) + ' mm</td></tr>';
-    }
-    panel.querySelector('.body').innerHTML =
+    days[dateStr].forEach(function (row) {
+      // For today, hide hours that have already passed (front-end only).
+      if (dateStr === now.date && row.hour < now.hour) return;
+      rows += '<tr><td>' + row.time + '</td>' +
+        '<td class="num">' + (row.temp == null ? '--' : row.temp.toFixed(1)) + ' &deg;C</td>' +
+        '<td class="num">' + (row.prob == null ? '--' : row.prob) + ' %</td>' +
+        '<td class="num">' + (row.rain == null ? '--' : row.rain.toFixed(1)) + ' mm</td></tr>';
+    });
+    if (!rows) rows = '<tr><td colspan="4">No remaining hours today.</td></tr>';
+    panel.querySelector('.daytable').innerHTML =
       '<table><thead><tr><th>Time</th><th class="num">Temp</th><th class="num">Rain %</th><th class="num">Rain mm</th></tr></thead><tbody>' +
       rows + '</tbody></table>';
+    panel.querySelectorAll('.daytabs button').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.date === dateStr);
+    });
+  }
+
+  function renderForecast(panel, data) {
+    var h = data.hourly;
+    var days = {};
+    var order = [];
+    for (var i = 0; i < h.time.length; i++) {
+      var dateStr = h.time[i].slice(0, 10);
+      if (!days[dateStr]) { days[dateStr] = []; order.push(dateStr); }
+      days[dateStr].push({
+        time: h.time[i].slice(11, 16),
+        hour: parseInt(h.time[i].slice(11, 13), 10),
+        temp: h.temperature_2m[i],
+        prob: h.precipitation_probability ? h.precipitation_probability[i] : null,
+        rain: h.precipitation ? h.precipitation[i] : null
+      });
+    }
+    var now = taipeiNow();
+    var tabs = order.map(function (dateStr) {
+      return '<button type="button" data-date="' + dateStr + '">' + dayLabel(dateStr, dateStr === now.date) + '</button>';
+    }).join('');
+    panel.querySelector('.body').innerHTML = '<div class="daytabs">' + tabs + '</div><div class="daytable"></div>';
+    panel.querySelectorAll('.daytabs button').forEach(function (btn) {
+      btn.addEventListener('click', function () { renderDay(panel, days, btn.dataset.date); });
+    });
+    renderDay(panel, days, order[0]);
   }
 
   function loadDistrict(key) {
@@ -83,7 +130,7 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
       })
-      .then(function (data) { renderToday(panel, data); })
+      .then(function (data) { renderForecast(panel, data); })
       .catch(function (err) {
         panel.querySelector('.body').innerHTML =
           '<p class="error">Failed to load weather data: ' + err.message + '. Please try again later.</p>';
