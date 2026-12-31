@@ -17,6 +17,11 @@
   .panel h2 { font-size: 1.05rem; margin-bottom: 8px; }
   .empty { color: #00cc33; font-size: 0.9rem; }
   .error { color: #ff5252; font-size: 0.9rem; }
+  .updated { color: #00cc33; font-size: 0.78rem; margin-bottom: 8px; }
+  .loading { display: flex; align-items: center; gap: 10px; color: #00cc33; font-size: 0.9rem; padding: 12px 0; }
+  .spinner { flex: 0 0 auto; width: 16px; height: 16px; border: 2px solid #003d14; border-top-color: #00FF41; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
   .daytabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
   .daytabs button { background: #001a08; color: #00FF41; border: 1px solid #00cc33; padding: 5px 9px; font-family: inherit; font-size: 0.82rem; cursor: pointer; }
   .daytabs button.active { background: #00FF41; color: #000; font-weight: bold; }
@@ -36,7 +41,7 @@
   .tag-light { color: #ff8a80; background: rgba(255, 82, 82, 0.22); border-color: #ff5252; }
   .tag-moderate { color: #ffffff; background: #c62828; border-color: #ff5252; font-weight: bold; }
   .tag-heavy { color: #ffffff; background: #7f0000; border-color: #ff1744; font-weight: bold; text-shadow: 0 0 4px #ff1744; }
-  @media (max-width: 480px) { body { padding: 10px; } h1 { font-size: 1.15rem; } .switcher button { flex: 1 1 auto; padding: 8px 6px; font-size: 0.88rem; } .daytabs button { padding: 5px 6px; font-size: 0.78rem; } table { font-size: 0.82rem; } th, td { padding: 4px 3px; } .tag { min-width: 64px; padding: 1px 3px; font-size: 0.68rem; } }
+  @media (max-width: 480px) { body { padding: 10px; overflow-x: hidden; } h1 { font-size: 1.15rem; } .sub { font-size: 0.78rem; } .switcher { gap: 6px; } .switcher button { flex: 1 1 0; min-width: 0; padding: 8px 4px; font-size: 0.88rem; } .panel { padding: 8px; } .panel h2 { font-size: 0.92rem; overflow-wrap: break-word; } .daytabs { gap: 4px; } .daytabs button { padding: 5px 6px; font-size: 0.75rem; } table { font-size: 0.78rem; table-layout: fixed; } th, td { padding: 4px 2px; overflow: hidden; } .tag { min-width: 0; width: 100%; max-width: 86px; padding: 1px 2px; font-size: 0.62rem; } .updated { font-size: 0.72rem; } .loading { font-size: 0.82rem; } }
 </style>
 </head>
 <body>
@@ -49,15 +54,15 @@
   </div>
   <section id="panel-nangang" class="panel active">
     <h2>Nangang District, Taipei (25.055, 121.607)</h2>
-    <div class="body"><p class="empty">Loading...</p></div>
+    <div class="body"><div class="loading" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span>Loading weather data...</div></div>
   </section>
   <section id="panel-xinyi" class="panel">
     <h2>Xinyi District, Taipei (25.033, 121.565)</h2>
-    <div class="body"><p class="empty">Loading...</p></div>
+    <div class="body"><div class="loading" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span>Loading weather data...</div></div>
   </section>
   <section id="panel-baoshan" class="panel">
     <h2>Baoshan Township, Hsinchu (24.750, 121.030)</h2>
-    <div class="body"><p class="empty">Loading...</p></div>
+    <div class="body"><div class="loading" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span>Loading weather data...</div></div>
   </section>
 <script>
   var DISTRICTS = {
@@ -81,6 +86,16 @@
       timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false
     }).formatToParts(new Date()).forEach(function (p) { parts[p.type] = p.value; });
     return { date: parts.year + '-' + parts.month + '-' + parts.day, hour: parseInt(parts.hour, 10) % 24 };
+  }
+
+  function formatUpdated(date) {
+    var parts = {};
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    }).formatToParts(date).forEach(function (p) { parts[p.type] = p.value; });
+    return parts.year + '-' + parts.month + '-' + parts.day + ' ' +
+      parts.hour + ':' + parts.minute + ':' + parts.second;
   }
 
   function dayLabel(dateStr, isToday) {
@@ -138,7 +153,7 @@
     var tabs = order.map(function (dateStr) {
       return '<button type="button" data-date="' + dateStr + '">' + dayLabel(dateStr, dateStr === now.date) + '</button>';
     }).join('');
-    panel.querySelector('.body').innerHTML = '<div class="daytabs">' + tabs + '</div><div class="daytable"></div>';
+    panel.querySelector('.body').innerHTML = '<p class="updated">Updated: ' + formatUpdated(new Date()) + ' (Asia/Taipei)</p><div class="daytabs">' + tabs + '</div><div class="daytable"></div>';
     panel.querySelectorAll('.daytabs button').forEach(function (btn) {
       btn.addEventListener('click', function () { renderDay(panel, days, btn.dataset.date); });
     });
